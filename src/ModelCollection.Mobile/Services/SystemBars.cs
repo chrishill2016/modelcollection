@@ -28,7 +28,9 @@ public sealed class SystemBars : ISystemBars
             return;
         }
 
-#pragma warning disable CA1422 // Ignored on Android 15+, where the page colour above shows through instead.
+        // Shows behind the status and navigation bars on Android 15+ (the app is padded clear of them).
+        decor.SetBackgroundColor(color.ToPlatform());
+#pragma warning disable CA1422 // Ignored on Android 15+, where the window background above shows through instead.
         window.SetStatusBarColor(color.ToPlatform());
         window.SetNavigationBarColor(color.ToPlatform());
 #pragma warning restore CA1422

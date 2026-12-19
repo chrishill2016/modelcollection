@@ -48,7 +48,9 @@
         <span class="dismiss">🗙</span>
     </div>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
-    <script src="_framework/blazor.webview.js"></script>
+    <!-- autostart="false" is required: on Android, MAUI starts Blazor itself once its message port is ready.
+         Starting it any earlier loses the first-screen request and the app sits on the loading circle. -->
+    <script src="_framework/blazor.webview.js" autostart="false"></script>
 </body>
 
 </html>
