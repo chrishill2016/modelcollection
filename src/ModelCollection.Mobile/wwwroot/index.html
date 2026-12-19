@@ -16,16 +16,26 @@
         })();
     </script>
     <script>
-        // If the app stalls while starting, list any page errors under the loading circle (screenshot-able).
+        // Collect page errors (including .NET exceptions, which Blazor reports with console.error) and show
+        // them under the loading circle or in the error bar, so a screenshot shows what went wrong.
         (function () {
             var errors = [];
             function show() {
-                var box = document.getElementById('startup-errors');
-                if (box) box.textContent = 'Page: ' + navigator.userAgent + '\nBlazor loaded: ' + (typeof Blazor !== 'undefined') + '\n' + errors.join('\n');
+                var text = errors.join('\n\n');
+                var startup = document.getElementById('startup-errors');
+                if (startup) startup.textContent = 'Page: ' + navigator.userAgent + '\nBlazor loaded: ' + (typeof Blazor !== 'undefined') + '\n' + text;
+                var details = document.getElementById('blazor-error-details');
+                if (details) details.textContent = text;
             }
-            window.addEventListener('error', function (e) { errors.push('error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || e)); show(); }, true);
-            window.addEventListener('unhandledrejection', function (e) { errors.push('rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); show(); });
-            setTimeout(function () { if (document.getElementById('startup-errors')) { errors.push('still loading after 15s'); show(); } }, 15000);
+            function add(message) { errors.push(String(message).slice(0, 4000)); if (errors.length > 5) errors.shift(); show(); }
+            var consoleError = console.error;
+            console.error = function () {
+                try { add(Array.prototype.map.call(arguments, function (a) { return a && a.stack ? a.stack : String(a); }).join(' ')); } catch (e) { }
+                return consoleError.apply(console, arguments);
+            };
+            window.addEventListener('error', function (e) { add('error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || e)); }, true);
+            window.addEventListener('unhandledrejection', function (e) { add('rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+            setTimeout(function () { if (document.getElementById('startup-errors')) add('still loading after 15s'); }, 15000);
         })();
     </script>
     <base href="/" />
@@ -45,7 +55,8 @@
     <div id="blazor-error-ui">
         An unhandled error has occurred.
         <a href="" class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+        <span class="dismiss">×</span>
+        <pre id="blazor-error-details"></pre>
     </div>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <!-- autostart="false" is required: on Android, MAUI starts Blazor itself once its message port is ready.

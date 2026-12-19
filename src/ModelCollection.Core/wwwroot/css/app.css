@@ -133,6 +133,18 @@ html[data-theme="dark"] .loading-progress circle {
     color: #c62828;
 }
 
+#blazor-error-details {
+    font-size: 11px;
+    max-height: 45vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    margin: 0.5rem 0 0;
+}
+
+#blazor-error-details:empty {
+    display: none;
+}
+
 #blazor-error-ui .dismiss {
     cursor: pointer;
     position: absolute;
