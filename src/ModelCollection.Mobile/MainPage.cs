@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebView.Maui;
 using ModelCollection.Mobile.Services;
 using ModelCollection.Services;
@@ -23,7 +22,8 @@ public sealed class MainPage : ContentPage
         BackgroundColor = SystemBars.Light;
         _webView = new BlazorWebView { HostPage = "wwwroot/index.html" };
         _webView.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(ModelCollection.App) });
-        _webView.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(HeadOutlet) });
+        // No HeadOutlet: page titles mean nothing inside an app, and the Release build trims away
+        // HeadOutlet's constructor (it's only referenced by type here), which crashed the page on load.
         _webView.BlazorWebViewInitializing += (_, _) => StartupDiagnostics.Note("web view initialising");
         _webView.BlazorWebViewInitialized += (_, e) =>
         {
