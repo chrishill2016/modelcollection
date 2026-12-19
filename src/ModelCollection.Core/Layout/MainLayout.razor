@@ -4,6 +4,7 @@
 @inject ThemeService Themes
 @inject BrowserInterop Browser
 @inject IJSRuntime JS
+@inject ILogger<MainLayout> Logger
 @implements IDisposable
 
 <MudThemeProvider @ref="_themeProvider" Theme="AppTheme.Theme" IsDarkMode="_isDark" />
@@ -69,12 +70,21 @@
         }
 
         StartupProbe.MarkRendered();
-        _systemIsDark = await _themeProvider.GetSystemDarkModeAsync();
-        await _themeProvider.WatchSystemDarkModeAsync(dark =>
+        try
         {
-            _systemIsDark = dark;
-            return InvokeAsync(UpdateThemeAsync);
-        });
+            _systemIsDark = await _themeProvider.GetSystemDarkModeAsync();
+            await _themeProvider.WatchSystemDarkModeAsync(dark =>
+            {
+                _systemIsDark = dark;
+                return InvokeAsync(UpdateThemeAsync);
+            });
+        }
+        catch (Exception ex)
+        {
+            // Only "Match phone" needs this; carry on in the saved theme rather than break the app.
+            Logger.LogWarning(ex, "Couldn't read the phone's dark mode setting");
+        }
+
         await UpdateThemeAsync();
     }
 
