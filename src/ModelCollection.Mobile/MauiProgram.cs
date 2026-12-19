@@ -15,12 +15,15 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        StartupDiagnostics.HookUnhandledErrors();
+        StartupDiagnostics.Note("app starting");
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
             .ConfigureFonts(fonts => { });
 
         builder.Services.AddMauiBlazorWebView();
+        builder.Logging.AddProvider(new DiagnosticsLoggerProvider());
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
         builder.Logging.AddDebug();
@@ -61,7 +64,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<ISyncService, SyncService>();
         builder.Services.AddSingleton<IPhotoService, PhotoService>();
         builder.Services.AddSingleton<IBackupService, BackupService>();
-        builder.Services.AddSingleton<AppNavigation>();
+        // Per web view: it follows the page's own navigation.
+        builder.Services.AddScoped<AppNavigation>();
         builder.Services.AddSingleton<ThemeService>();
         builder.Services.AddSingleton<IThemeService>(sp => sp.GetRequiredService<ThemeService>());
         builder.Services.AddSingleton<CollectionViewState>();
@@ -69,7 +73,16 @@ public static class MauiProgram
         var app = builder.Build();
 
         // Load the saved theme before the first screen draws, so it never starts in the wrong theme.
-        Task.Run(() => app.Services.GetRequiredService<ThemeService>().InitializeAsync()).GetAwaiter().GetResult();
+        try
+        {
+            Task.Run(() => app.Services.GetRequiredService<ThemeService>().InitializeAsync()).GetAwaiter().GetResult();
+            StartupDiagnostics.Note("database opened");
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Error("startup", ex, "Couldn't open the database.");
+        }
+
         return app;
     }
 

@@ -2,6 +2,8 @@
 @* Created up front so it sees every page change. *@
 @inject AppNavigation AppNav
 @inject ThemeService Themes
+@inject BrowserInterop Browser
+@inject IJSRuntime JS
 @implements IDisposable
 
 <MudThemeProvider @ref="_themeProvider" Theme="AppTheme.Theme" IsDarkMode="_isDark" />
@@ -52,6 +54,8 @@
 
     protected override void OnInitialized()
     {
+        // In the phone app the page's JS runtime is per web view; give it to the shared helper first.
+        Browser.Attach(JS);
         // The saved theme was loaded in Program.cs before the app started rendering.
         Themes.Changed += OnThemeChanged;
         _isDark = Themes.IsDark(_systemIsDark);
@@ -64,6 +68,7 @@
             return;
         }
 
+        StartupProbe.MarkRendered();
         _systemIsDark = await _themeProvider.GetSystemDarkModeAsync();
         await _themeProvider.WatchSystemDarkModeAsync(dark =>
         {

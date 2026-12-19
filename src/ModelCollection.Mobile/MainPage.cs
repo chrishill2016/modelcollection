@@ -1,20 +1,80 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebView.Maui;
+using ModelCollection.Mobile.Services;
+using ModelCollection.Services;
 
 namespace ModelCollection.Mobile;
 
 /// <summary>A full-screen web view showing the shared Blazor screens, served from inside the app (no network).</summary>
 public sealed class MainPage : ContentPage
 {
+    /// <summary>How long to wait for the first screen before showing what went wrong.</summary>
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(15);
+
     private readonly BlazorWebView _webView;
+    private readonly Label _diagnostics;
+    private readonly ScrollView _diagnosticsPanel;
 
     public MainPage()
     {
-        BackgroundColor = Services.SystemBars.Light;
+        BackgroundColor = SystemBars.Light;
         _webView = new BlazorWebView { HostPage = "wwwroot/index.html" };
         _webView.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(ModelCollection.App) });
         _webView.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(HeadOutlet) });
-        Content = _webView;
+        _webView.BlazorWebViewInitializing += (_, _) => StartupDiagnostics.Note("web view initialising");
+        _webView.BlazorWebViewInitialized += (_, e) =>
+        {
+            StartupDiagnostics.Note("web view initialised");
+#if ANDROID
+            StartupDiagnostics.Note($"WebView {Android.Webkit.WebView.CurrentWebViewPackage?.PackageName} {Android.Webkit.WebView.CurrentWebViewPackage?.VersionName}");
+#endif
+        };
+        _webView.UrlLoading += (_, e) => StartupDiagnostics.Note($"url {e.Url}");
+
+        _diagnostics = new Label { FontSize = 12, TextColor = Colors.Black, LineBreakMode = LineBreakMode.CharacterWrap };
+        _diagnosticsPanel = new ScrollView
+        {
+            IsVisible = false,
+            BackgroundColor = Color.FromArgb("#fff8e1"),
+            Padding = new Thickness(12),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new Label { Text = "Model Cars didn't start properly", FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Colors.Black },
+                    new Label { Text = "Please take a screenshot of this and send it to Chris.", FontSize = 14, TextColor = Colors.Black },
+                    _diagnostics,
+                },
+            },
+        };
+
+        var grid = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
+        grid.Add(_webView, 0, 0);
+        grid.Add(_diagnosticsPanel, 0, 1);
+        Content = grid;
+
+        StartupDiagnostics.ErrorRecorded += () => MainThread.BeginInvokeOnMainThread(() => { if (!StartupProbe.HasRendered) ShowDiagnostics(); });
+        StartupProbe.Rendered += () => StartupDiagnostics.Note("first screen drawn");
+        Dispatcher.StartTimer(StallTimeout, () =>
+        {
+            if (!StartupProbe.HasRendered)
+            {
+                StartupDiagnostics.Note($"no screen after {StallTimeout.TotalSeconds:0}s");
+                ShowDiagnostics();
+            }
+
+            return false;
+        });
+    }
+
+    private void ShowDiagnostics()
+    {
+        _diagnostics.Text =
+            $"Version {Microsoft.Maui.ApplicationModel.AppInfo.Current.VersionString} ({Microsoft.Maui.ApplicationModel.AppInfo.Current.BuildString}), Android {DeviceInfo.Current.VersionString}, " +
+            $"{DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}\n\n{StartupDiagnostics.Report()}";
+        _diagnosticsPanel.MaximumHeightRequest = Height > 0 ? Height * 0.6 : 500;
+        _diagnosticsPanel.IsVisible = true;
     }
 
     /// <summary>The phone's Back button goes back a page in the app, and only leaves the app from the first page.</summary>
