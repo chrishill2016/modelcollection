@@ -53,12 +53,18 @@ Repo → Settings → Secrets and variables → Actions → **Secrets** → New 
 
 ### 3. Register the Android app with Firebase
 
-[Firebase console](https://console.firebase.google.com) → the project → ⚙️ **Project settings** → **General** → **Add app** → **Android**:
+[Firebase console](https://console.firebase.google.com) → the project → ⚙️ **Project settings** → **General** → scroll to **Your apps** → **Add app** → **Android**:
 
-- Package name: `io.github.chrishill2016.modelcars`
-- Debug signing certificate SHA-1: the SHA1 from step 1
+- Android package name: `io.github.chrishill2016.modelcars`
+- Click **Register app**. Skip downloading `google-services.json` and the remaining steps; the app doesn't need them.
 
-Click **Register app**. Skip downloading `google-services.json` and the remaining steps; the app doesn't need them.
+Then add the signing key's fingerprint. **Google sign-in doesn't work without it.** The "Debug signing certificate" box on the register form is optional and easy to miss, so add it here instead:
+
+1. Back in **Project settings** → **General** → **Your apps**, select the Android app (`io.github.chrishill2016.modelcars`).
+2. Under **SHA certificate fingerprints**, click **Add fingerprint**.
+3. Paste the SHA1 from step 1 (`AB:CD:...`) and click **Save**.
+
+This takes effect within a few minutes and doesn't need a new build.
 
 ### 4. Give the app the Google client ID
 
