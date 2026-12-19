@@ -37,7 +37,7 @@ public class NavigationTests : ComponentTestBase
         Navigation.NavigateTo($"cars/{car.Id}");
         Navigation.NavigateTo($"cars/{car.Id}/edit");
         var cut = Render<CarEditPage>(p => p.Add(c => c.Id, car.Id));
-        var goBack = JSInterop.SetupModule("./js/browser.js").SetupVoid("goBack");
+        var goBack = JSInterop.SetupModule(BrowserInterop.ModulePath).SetupVoid("goBack");
         goBack.SetVoidResult();
 
         await cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Trim() == "Cancel").Click());

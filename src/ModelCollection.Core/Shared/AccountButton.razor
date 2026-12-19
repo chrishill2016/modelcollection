@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject IAuthService Auth
 @inject NavigationManager Nav
+@inject ISnackbar Snackbar
 
 @if (Auth.IsConfigured && Auth.IsReady)
 {
@@ -30,7 +31,7 @@
 
     private static string Initial(AppUser user) => (user.DisplayName ?? user.Email)[..1].ToUpperInvariant();
 
-    private Task SignIn() => Auth.SignInAsync();
+    private Task SignIn() => Auth.SignInOrShowErrorAsync(Snackbar);
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 

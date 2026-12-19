@@ -21,7 +21,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\ModelCollection.Core\ModelCollection.Core.csproj" />
     <ProjectReference Include="..\..\src\ModelCollection\ModelCollection.csproj" />
+    <ProjectReference Include="..\..\src\ModelCollection.Native\ModelCollection.Native.csproj" />
   </ItemGroup>
 
 </Project>

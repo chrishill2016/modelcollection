@@ -23,7 +23,7 @@ public interface IThemeService
 /// Remembers the theme on this device. Light is the default. The choice is also mirrored to the page
 /// (status-bar colour and loading screen) so the app doesn't flash the wrong theme while starting.
 /// </summary>
-public sealed class ThemeService(ILocalStore local, BrowserInterop browser, ILogger<ThemeService> logger) : IThemeService
+public sealed class ThemeService(ILocalStore local, BrowserInterop browser, ILogger<ThemeService> logger, ISystemBars? systemBars = null) : IThemeService
 {
     internal const string MetaKey = "theme";
 
@@ -58,6 +58,7 @@ public sealed class ThemeService(ILocalStore local, BrowserInterop browser, ILog
     {
         try
         {
+            systemBars?.Apply(isDark);
             await browser.InvokeVoidAsync("applyTheme", Preference.ToString().ToLowerInvariant(), isDark);
         }
         catch (Exception ex)
@@ -65,4 +66,10 @@ public sealed class ThemeService(ILocalStore local, BrowserInterop browser, ILog
             logger.LogDebug(ex, "Could not apply theme to page");
         }
     }
+}
+
+/// <summary>The phone's status and navigation bars. Only the installed app registers this.</summary>
+public interface ISystemBars
+{
+    void Apply(bool isDark);
 }

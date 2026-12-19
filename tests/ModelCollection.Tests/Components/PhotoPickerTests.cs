@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Bunit;
 using ModelCollection.Features.CarDetail;
 
@@ -46,5 +47,51 @@ public class PhotoPickerTests : ComponentTestBase
 
         Assert.All(cut.FindAll("input[type=file]"), i => Assert.True(i.HasAttribute("disabled")));
         Assert.Contains("Saving…", cut.Markup);
+    }
+
+    [Fact]
+    public void In_the_phone_app_the_buttons_use_the_phones_camera_and_gallery()
+    {
+        var native = new FakeNativePhotoPicker();
+        Services.AddSingleton<INativePhotoPicker>(native);
+        var received = new List<string>();
+        var cut = Render<PhotoPicker>(p => p.Add(c => c.FilesSelected, files => received.AddRange(files.Select(f => f.Name))));
+
+        Assert.Empty(cut.FindAll("input[type=file]"));
+        cut.Find("[data-testid=native-camera]").Click();
+        cut.Find("[data-testid=native-gallery]").Click();
+
+        Assert.Equal(["camera.jpg", "one.jpg", "two.jpg"], received);
+        Assert.Equal(20, native.LastMax);
+    }
+
+    [Fact]
+    public void Cancelling_the_phone_camera_adds_nothing()
+    {
+        Services.AddSingleton<INativePhotoPicker>(new FakeNativePhotoPicker { Cancel = true });
+        var called = false;
+        var cut = Render<PhotoPicker>(p => p.Add(c => c.FilesSelected, _ => called = true));
+
+        cut.Find("[data-testid=native-camera]").Click();
+
+        Assert.False(called);
+    }
+
+    private sealed class FakeNativePhotoPicker : INativePhotoPicker
+    {
+        public bool Cancel { get; init; }
+        public int LastMax { get; private set; }
+
+        private static Microsoft.AspNetCore.Components.Forms.IBrowserFile File(string name) =>
+            new InMemoryBrowserFile(name, "image/jpeg", [1, 2, 3], DateTimeOffset.UnixEpoch);
+
+        public Task<IReadOnlyList<Microsoft.AspNetCore.Components.Forms.IBrowserFile>> TakePhotoAsync() =>
+            Task.FromResult<IReadOnlyList<Microsoft.AspNetCore.Components.Forms.IBrowserFile>>(Cancel ? [] : [File("camera.jpg")]);
+
+        public Task<IReadOnlyList<Microsoft.AspNetCore.Components.Forms.IBrowserFile>> PickPhotosAsync(int maxCount)
+        {
+            LastMax = maxCount;
+            return Task.FromResult<IReadOnlyList<Microsoft.AspNetCore.Components.Forms.IBrowserFile>>([File("one.jpg"), File("two.jpg")]);
+        }
     }
 }

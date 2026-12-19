@@ -30,7 +30,7 @@ jobs:
       - name: Work out version
         id: version
         run: |
-          base=$(grep -oP '(?<=<Version>)[^<]+' src/ModelCollection/ModelCollection.csproj)
+          base=$(grep -oP '(?<=<Version>)[^<]+' src/Directory.Build.props)
           echo "value=${base%.*}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore

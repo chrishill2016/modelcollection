@@ -1,0 +1,108 @@
+name: Android app
+
+# Builds the installable Android app (APK).
+# - Pull requests: builds it and attaches the APK to the run, so it can be tried before merging.
+# - Merges to main: also publishes it as a GitHub release ("Android 1.0.N") to download onto phones.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: src/ModelCollection.Mobile/ModelCollection.Mobile.csproj
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the .NET Android workload
+        run: dotnet workload install maui-android
+
+      - name: Install Android SDK packages
+        run: dotnet build "$PROJECT" -t:InstallAndroidDependencies -f net10.0-android -p:AndroidSdkDirectory="$ANDROID_SDK_ROOT" -p:AcceptAndroidSDKLicenses=true
+
+      - name: Work out version
+        id: version
+        run: |
+          base=$(grep -oP '(?<=<Version>)[^<]+' src/Directory.Build.props)
+          echo "value=${base%.*}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      # Same public Firebase values as the web app, plus the Google web client ID for the phone's sign-in.
+      - name: Write Firebase config
+        env:
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
+          FIREBASE_WEB_CLIENT_ID: ${{ vars.FIREBASE_WEB_CLIENT_ID }}
+        run: |
+          jq -n '{Firebase: {ApiKey: env.FIREBASE_API_KEY, AuthDomain: env.FIREBASE_AUTH_DOMAIN, ProjectId: env.FIREBASE_PROJECT_ID, AppId: env.FIREBASE_APP_ID, StorageBucket: (env.FIREBASE_STORAGE_BUCKET // ""), GoogleWebClientId: (env.FIREBASE_WEB_CLIENT_ID // "")}}' \
+            > src/ModelCollection.Mobile/appsettings.json
+          if [ -z "$FIREBASE_PROJECT_ID" ]; then echo "::warning::Firebase variables not set; the app will run local-only."; fi
+          if [ -z "$FIREBASE_WEB_CLIENT_ID" ]; then echo "::warning::FIREBASE_WEB_CLIENT_ID not set; Google sign-in won't work in the Android app."; fi
+
+      # The signing key must stay the same for every release, or phones refuse to install updates and
+      # Google sign-in stops working. Without it the APK is signed with a throwaway debug key.
+      - name: Set up signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; using a debug signing key (sign-in won't work)."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/modelcars.keystore"
+          {
+            echo "args<<EOF"
+            echo "-p:AndroidKeyStore=true -p:AndroidSigningKeyStore=$RUNNER_TEMP/modelcars.keystore -p:AndroidSigningKeyAlias=modelcars -p:AndroidSigningKeyPass=env:KEYSTORE_PASSWORD -p:AndroidSigningStorePass=env:KEYSTORE_PASSWORD"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          dotnet publish "$PROJECT" -f net10.0-android -c Release \
+            -p:AndroidSdkDirectory="$ANDROID_SDK_ROOT" \
+            -p:Version=${{ steps.version.outputs.value }} \
+            -p:ApplicationVersion=${{ github.run_number }} \
+            ${{ steps.signing.outputs.args }} \
+            -o publish/android
+          cp publish/android/*-Signed.apk "ModelCars-${{ steps.version.outputs.value }}.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ModelCars-${{ steps.version.outputs.value }}
+          path: ModelCars-${{ steps.version.outputs.value }}.apk
+
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          gh release create "android-v$VERSION" "ModelCars-$VERSION.apk" \
+            --title "Android $VERSION" --latest \
+            --notes "Install on an Android phone: open this page on the phone, tap ModelCars-$VERSION.apk, then open the download. Installing over an earlier version keeps everything."
