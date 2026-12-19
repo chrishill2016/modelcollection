@@ -34,4 +34,27 @@ public class MobileHostPageTests
     [Fact]
     public void Never_calls_Blazor_start_itself() =>
         Assert.DoesNotContain("Blazor.start(", WithoutComments(HostPage()));
+
+    private static string RepoFile(params string[] parts)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "ModelCollection.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return File.ReadAllText(Path.Combine([dir!.FullName, .. parts]));
+    }
+
+    [Fact]
+    public void Release_build_keeps_blazor_component_constructors()
+    {
+        // Trimming once removed HeadOutlet's constructor and the page crashed with CtorNotLocated.
+        var project = RepoFile("src", "ModelCollection.Mobile", "ModelCollection.Mobile.csproj");
+
+        foreach (var assembly in new[] { "Microsoft.AspNetCore.Components", "Microsoft.AspNetCore.Components.Web", "MudBlazor" })
+        {
+            Assert.Contains($"<TrimmerRootAssembly Include=\"{assembly}\" />", project);
+        }
+    }
 }
