@@ -15,8 +15,11 @@ public sealed class MainPage : ContentPage
     private readonly Label _diagnostics;
     private readonly ScrollView _diagnosticsPanel;
 
-    public MainPage()
+    private readonly Models.FirebaseOptions _firebase;
+
+    public MainPage(Models.FirebaseOptions firebase)
     {
+        _firebase = firebase;
         BackgroundColor = SystemBars.Light;
         _webView = new BlazorWebView { HostPage = "wwwroot/index.html" };
         _webView.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(ModelCollection.App) });
@@ -42,8 +45,9 @@ public sealed class MainPage : ContentPage
                 Spacing = 8,
                 Children =
                 {
-                    new Label { Text = "Model Cars didn't start properly", FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Colors.Black },
-                    new Label { Text = "Please take a screenshot of this and send it to Chris.", FontSize = 14, TextColor = Colors.Black },
+                    new Label { Text = "Something went wrong in Model Cars", FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Colors.Black },
+                    new Label { Text = "Please take a screenshot of this and send it to Chris. Your cars are safe.", FontSize = 14, TextColor = Colors.Black },
+                    new Button { Text = "Close", HorizontalOptions = LayoutOptions.Start, Command = new Command(HideDiagnostics) },
                     _diagnostics,
                 },
             },
@@ -54,7 +58,8 @@ public sealed class MainPage : ContentPage
         grid.Add(_diagnosticsPanel, 0, 1);
         Content = grid;
 
-        StartupDiagnostics.ErrorRecorded += () => MainThread.BeginInvokeOnMainThread(() => { if (!StartupProbe.HasRendered) ShowDiagnostics(); });
+        // Show any error as it happens (Blazor's own error bar only says "An unhandled error has occurred").
+        StartupDiagnostics.ErrorRecorded += () => MainThread.BeginInvokeOnMainThread(ShowDiagnostics);
         StartupProbe.Rendered += () => StartupDiagnostics.Note("first screen drawn");
         Dispatcher.StartTimer(StallTimeout, () =>
         {
@@ -68,11 +73,15 @@ public sealed class MainPage : ContentPage
         });
     }
 
+    private void HideDiagnostics() => _diagnosticsPanel.IsVisible = false;
+
     private void ShowDiagnostics()
     {
         _diagnostics.Text =
             $"Version {Microsoft.Maui.ApplicationModel.AppInfo.Current.VersionString} ({Microsoft.Maui.ApplicationModel.AppInfo.Current.BuildString}), Android {DeviceInfo.Current.VersionString}, " +
-            $"{DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}\n\n{StartupDiagnostics.Report()}";
+            $"{DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}\n" +
+            $"Cloud sync set up: {(_firebase.IsConfigured ? "yes" : "no")}, Google sign-in set up: {(string.IsNullOrWhiteSpace(_firebase.GoogleWebClientId) ? "no" : "yes")}\n\n" +
+            StartupDiagnostics.Report();
         _diagnosticsPanel.MaximumHeightRequest = Height > 0 ? Height * 0.6 : 500;
         _diagnosticsPanel.IsVisible = true;
     }

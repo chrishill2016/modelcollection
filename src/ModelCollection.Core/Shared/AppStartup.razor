@@ -27,18 +27,25 @@
         }
 
         _started = true;
+
+        // Each step runs even if an earlier one fails, so (say) a network-status problem can't stop sign-in.
+        await RunStepAsync("checking the connection", Connectivity.InitializeAsync);
+        await RunStepAsync("checking for updates", Updates.InitializeAsync);
+        await RunStepAsync("loading the collection", Collections.InitializeAsync);
+        await RunStepAsync("restoring sign-in", Auth.InitializeAsync);
+        await RunStepAsync("starting sync", Sync.StartAsync);
+    }
+
+    private async Task RunStepAsync(string step, Func<Task> action)
+    {
         try
         {
-            await Connectivity.InitializeAsync();
-            await Updates.InitializeAsync();
-            await Collections.InitializeAsync();
-            await Auth.InitializeAsync();
-            await Sync.StartAsync();
+            await action();
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Startup failed");
-            Snackbar.Add($"Something went wrong starting up: {ex.Message}", Severity.Error);
+            Logger.LogError(ex, "Startup failed while {Step}", step);
+            Snackbar.Add($"Something went wrong {step}: {ex.Message}", Severity.Error);
         }
     }
 
