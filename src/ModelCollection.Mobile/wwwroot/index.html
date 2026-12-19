@@ -15,6 +15,19 @@
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         })();
     </script>
+    <script>
+        // If the app stalls while starting, list any page errors under the loading circle (screenshot-able).
+        (function () {
+            var errors = [];
+            function show() {
+                var box = document.getElementById('startup-errors');
+                if (box) box.textContent = 'Page: ' + navigator.userAgent + '\nBlazor loaded: ' + (typeof Blazor !== 'undefined') + '\n' + errors.join('\n');
+            }
+            window.addEventListener('error', function (e) { errors.push('error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || e)); show(); }, true);
+            window.addEventListener('unhandledrejection', function (e) { errors.push('rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); show(); });
+            setTimeout(function () { if (document.getElementById('startup-errors')) { errors.push('still loading after 15s'); show(); } }, 15000);
+        })();
+    </script>
     <base href="/" />
     <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
     <link rel="stylesheet" href="_content/ModelCollection.Core/css/app.css" />
@@ -26,6 +39,7 @@
             <circle r="40%" cx="50%" cy="50%" />
             <circle r="40%" cx="50%" cy="50%" />
         </svg>
+        <pre id="startup-errors" style="white-space: pre-wrap; font-size: 11px; padding: 0 12px;"></pre>
     </div>
 
     <div id="blazor-error-ui">
@@ -34,7 +48,9 @@
         <span class="dismiss">🗙</span>
     </div>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
-    <script src="_framework/blazor.webview.js"></script>
+    <!-- autostart="false" is required: on Android, MAUI starts Blazor itself once its message port is ready.
+         Starting it any earlier loses the first-screen request and the app sits on the loading circle. -->
+    <script src="_framework/blazor.webview.js" autostart="false"></script>
 </body>
 
 </html>
