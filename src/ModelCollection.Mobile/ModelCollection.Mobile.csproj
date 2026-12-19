@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- The installed phone app: a .NET MAUI Blazor Hybrid app that shows the same screens as the web app
+       (from ModelCollection.Core) inside a native window. Everything is stored on the phone in SQLite and
+       synced to Firebase in the background. Android first; iPhone builds only on a Mac. -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ModelCollection.Mobile</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCssItems>false</EnableDefaultCssItems>
+
+    <ApplicationTitle>Model Cars</ApplicationTitle>
+    <ApplicationId>io.github.chrishill2016.modelcars</ApplicationId>
+    <!-- Shown to people; CI stamps the build number on. -->
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- Must go up with every release so Android installs it as an update. CI passes the run number. -->
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(TargetFramework.Contains('-android')) and '$(Configuration)' == 'Release'">
+    <!-- A single APK that can be installed directly (no Play Store needed). -->
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Only trim libraries that say they are safe to trim; the app's records are read with reflection. -->
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.png" Color="#1C1F24" />
+    <MauiSplashScreen Include="Resources\Splash\splash.png" Color="#1C1F24" BaseSize="192,192" />
+    <!-- Firebase config, written by CI from the same repository variables as the web app. -->
+    <EmbeddedResource Include="appsettings.json" LogicalName="appsettings.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.130" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="10.0.130" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
+    <!-- The phone's built-in "Sign in with Google" account picker (Credential Manager). -->
+    <PackageReference Include="Xamarin.AndroidX.Credentials" Version="1.6.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.3" />
+    <PackageReference Include="Xamarin.GoogleAndroid.Libraries.Identity.GoogleId" Version="1.1.0.13" />
+    <!-- The credentials packages pull in a newer Fragment than MAUI's Fragment.Ktx; keep them in step
+         or the build fails with "FragmentKt is defined multiple times". -->
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModelCollection.Core\ModelCollection.Core.csproj" />
+    <ProjectReference Include="..\ModelCollection.Native\ModelCollection.Native.csproj" />
+  </ItemGroup>
+
+</Project>

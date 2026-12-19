@@ -34,7 +34,7 @@
         else
         {
             <MudText Typo="Typo.body2" Class="mb-3">Sign in with Google to back up the collection to the cloud and share it with family.</MudText>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Custom.Brands.Google" OnClick="Auth.SignInAsync">Sign in with Google</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Custom.Brands.Google" OnClick="@(() => Auth.SignInOrShowErrorAsync(Snackbar))">Sign in with Google</MudButton>
         }
     </MudPaper>
 

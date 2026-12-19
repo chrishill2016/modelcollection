@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/ModelCollection.Core/ModelCollection.Core.csproj" />
     <Project Path="src/ModelCollection/ModelCollection.csproj" />
+    <Project Path="src/ModelCollection.Native/ModelCollection.Native.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ModelCollection.Tests/ModelCollection.Tests.csproj" />

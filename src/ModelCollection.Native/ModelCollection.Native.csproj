@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Services for the installed phone app: a SQLite database on the phone, and Firebase sign-in,
+       Firestore and Cloud Storage over plain HTTPS with short timeouts. No platform code here, so it
+       is unit tested on any machine; the Android/iPhone pieces live in ModelCollection.Mobile. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ModelCollection.Native</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModelCollection.Core\ModelCollection.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.Extensions.Logging" />
+    <InternalsVisibleTo Include="ModelCollection.Tests" />
+  </ItemGroup>
+
+</Project>

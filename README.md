@@ -8,6 +8,8 @@ An app for cataloguing a model car collection. It records each car (make, model,
 
 Built with Blazor WebAssembly (.NET 10), MudBlazor and Firebase. It's hosted on GitHub Pages.
 
+There's also an **Android app** for places with little or no signal: the same screens, installed on the phone, with everything stored on the phone and synced in the background. See [docs/android.md](docs/android.md) for installing it and the one-time setup.
+
 Ideas for later are kept in [IDEAS.md](IDEAS.md).
 
 ## Run locally
@@ -58,18 +60,23 @@ and add `localhost` to Firebase Auth → Settings → Authorised domains (it usu
 ## How it works
 
 ```
-src/ModelCollection/
+src/ModelCollection.Core/     The screens and logic, shared by the website and the Android app
   Features/            Collection (grid/list, filters), CarDetail (view/edit/photos), Stats, Backup, Settings
-  Services/            ILocalStore (IndexedDB + outbox), ISyncService, IRemoteStore (Firestore),
-                       IAuthService (Google via Firebase), ICollectionService (sharing), photos, backup
+  Services/            ILocalStore (local database + outbox), ISyncService, IRemoteStore (cloud),
+                       IAuthService (Google sign-in), ICollectionService (sharing), photos, backup
   Models/              ModelCar and friends
-  wwwroot/js/          IndexedDB, Firebase and browser interop
+  wwwroot/             Shared CSS and browser helpers (js/browser.js)
+src/ModelCollection/          The website (Blazor WebAssembly PWA)
+  Services/            IndexedDB and Firebase JS SDK implementations
+  wwwroot/js/          IndexedDB and Firebase interop
   wwwroot/lib/firebase Vendored Firebase JS SDK 12.19.0 (Apache-2.0), so it is cached for offline use
+src/ModelCollection.Native/   Phone-side services: SQLite database, Firebase Auth/Firestore/Storage over REST
+src/ModelCollection.Mobile/   The Android app (.NET MAUI Blazor Hybrid); see docs/android.md
 tests/ModelCollection.Tests/   xUnit + bUnit
 ```
 
 **Sync:**
-- Every edit is written to IndexedDB and queued in an outbox.
+- Every edit is written to the local database (IndexedDB on the website, SQLite on the phone) and queued in an outbox.
 - The sync service pulls cloud changes since its last cursor, then pushes the outbox.
 - Sync runs on app start, when the connection comes back, after each local edit, every 5 minutes, and from **Sync now** in the status indicator.
 - Conflicts are **last-write-wins** on the car's `LastModified` UTC timestamp.

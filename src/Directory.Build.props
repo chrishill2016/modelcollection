@@ -1,0 +1,6 @@
+<Project>
+  <!-- One version for the web app, the phone app and the shared library. CI stamps the build number on. -->
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+</Project>
