@@ -20,6 +20,7 @@ public sealed class SyncService(
     internal static string CursorMetaKey(string collectionId) => $"pullCursor:{collectionId}";
     internal static string PhotoCursorMetaKey(string collectionId) => $"photoCursor:{collectionId}";
     internal static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
+    internal const int PhotoRefreshChunk = 25;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _syncAgain;
@@ -109,11 +110,15 @@ public sealed class SyncService(
 
             var pulled = await remote.PullAsync(collectionId, cursor);
             var applied = 0;
-            foreach (var car in pulled.Cars)
+            // One screen refresh for the whole batch, rather than one per car.
+            using (local.DeferChanges())
             {
-                if (await local.ApplyRemoteAsync(car))
+                foreach (var car in pulled.Cars)
                 {
-                    applied++;
+                    if (await local.ApplyRemoteAsync(car))
+                    {
+                        applied++;
+                    }
                 }
             }
 
@@ -132,9 +137,12 @@ public sealed class SyncService(
                 await remote.PushAsync(collectionId, toPush);
             }
 
-            foreach (var entry in outbox)
+            using (local.DeferChanges())
             {
-                await local.CompleteOutboxAsync(entry);
+                foreach (var entry in outbox)
+                {
+                    await local.CompleteOutboxAsync(entry);
+                }
             }
 
             await local.SetMetaAsync(cursorKey, Math.Max(cursor, pulled.Cursor).ToString());
@@ -192,30 +200,49 @@ public sealed class SyncService(
         var pulled = await remote.PullPhotosAsync(collectionId, cursor);
         var downloaded = 0;
         Exception? downloadError = null;
-        foreach (var photo in pulled.Photos)
+        // Screens refresh after each chunk, so a big first download fills in gradually without
+        // reloading the whole collection for every single thumbnail.
+        var deferral = local.DeferChanges();
+        var sinceRefresh = 0;
+        try
         {
-            if (photo.IsDeleted)
+            foreach (var photo in pulled.Photos)
             {
-                await local.RemoveSyncedPhotoAsync(photo.Id);
-            }
-            else if (!pendingDeletes.Contains(photo.Id) && await local.GetThumbnailAsync(photo.Id) is null)
-            {
-                try
+                if (++sinceRefresh > PhotoRefreshChunk)
                 {
-                    var thumbnail = await remote.DownloadPhotoAsync(collectionId, photo.Id, thumbnail: true);
-                    await local.SaveDownloadedThumbnailAsync(new CarPhoto(photo.Id, photo.CarId, thumbnail, photo.Created));
-                    downloaded++;
+                    deferral.Dispose();
+                    deferral = local.DeferChanges();
+                    sinceRefresh = 1;
                 }
-                catch (Exception ex)
+
+                if (photo.IsDeleted)
                 {
-                    // Keep going so uploads still happen; the cursor isn't advanced, so it's retried next sync.
-                    logger.LogWarning(ex, "Could not download thumbnail {PhotoId}", photo.Id);
-                    downloadError ??= ex;
+                    await local.RemoveSyncedPhotoAsync(photo.Id);
+                }
+                else if (!pendingDeletes.Contains(photo.Id) && await local.GetThumbnailAsync(photo.Id) is null)
+                {
+                    try
+                    {
+                        var thumbnail = await remote.DownloadPhotoAsync(collectionId, photo.Id, thumbnail: true);
+                        await local.SaveDownloadedThumbnailAsync(new CarPhoto(photo.Id, photo.CarId, thumbnail, photo.Created));
+                        downloaded++;
+                    }
+                    catch (Exception ex)
+                    {
+                        // Keep going so uploads still happen; the cursor isn't advanced, so it's retried next sync.
+                        logger.LogWarning(ex, "Could not download thumbnail {PhotoId}", photo.Id);
+                        downloadError ??= ex;
+                    }
                 }
             }
         }
+        finally
+        {
+            deferral.Dispose();
+        }
 
         var pushed = 0;
+        using var pushDeferral = local.DeferChanges();
         foreach (var entry in outbox)
         {
             if (entry.Op == PhotoOp.Delete)

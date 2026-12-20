@@ -8,7 +8,52 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
 
     internal const string ExistingPhotosQueuedKey = "existingPhotosQueued";
 
+    private int _deferDepth;
+    private bool _changedWhileDeferred;
+
     public event Action? Changed;
+
+    public IDisposable DeferChanges()
+    {
+        _deferDepth++;
+        return new ChangeDeferral(this);
+    }
+
+    private void RaiseChanged()
+    {
+        if (_deferDepth > 0)
+        {
+            _changedWhileDeferred = true;
+            return;
+        }
+
+        Changed?.Invoke();
+    }
+
+    private void EndDeferral()
+    {
+        if (--_deferDepth > 0 || !_changedWhileDeferred)
+        {
+            return;
+        }
+
+        _changedWhileDeferred = false;
+        Changed?.Invoke();
+    }
+
+    private sealed class ChangeDeferral(LocalStore owner) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                _disposed = true;
+                owner.EndDeferral();
+            }
+        }
+    }
 
     public async Task<IReadOnlyList<ModelCar>> GetCarsAsync() =>
         (await db.GetAllAsync<ModelCar>(Stores.Cars)).Where(c => !c.IsDeleted).ToList();
@@ -21,7 +66,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
         var saved = car with { LastModified = NextTimestamp(existing) };
         await db.PutAsync(Stores.Cars, saved);
         await QueueAsync(saved.Id);
-        Changed?.Invoke();
+        RaiseChanged();
         return saved;
     }
 
@@ -36,7 +81,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
         await db.PutAsync(Stores.Cars, existing with { IsDeleted = true, LastModified = NextTimestamp(existing) });
         await QueueAsync(id);
         await DeletePhotosForCarAsync(id, queue: true);
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     public async Task<bool> ApplyRemoteAsync(ModelCar remote)
@@ -56,7 +101,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
             await DeletePhotosForCarAsync(remote.Id, queue: false);
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
         return true;
     }
 
@@ -70,7 +115,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
 
         await db.PutAsync(Stores.Cars, car);
         await QueueAsync(car.Id);
-        Changed?.Invoke();
+        RaiseChanged();
         return true;
     }
 
@@ -84,7 +129,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
         if (current is not null && current.Queued == entry.Queued)
         {
             await db.DeleteAsync(Stores.Outbox, entry.CarId);
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -107,7 +152,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
         await db.PutAsync(Stores.Photos, photo);
         await db.PutAsync(Stores.Thumbnails, thumbnail);
         await QueuePhotoAsync(photo.Id, photo.CarId, PhotoOp.Upload);
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     public async Task DeletePhotoAsync(string photoId)
@@ -121,13 +166,13 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
             await QueuePhotoAsync(photoId, carId, PhotoOp.Delete);
         }
 
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     public async Task SaveDownloadedThumbnailAsync(CarPhoto thumbnail)
     {
         await db.PutAsync(Stores.Thumbnails, thumbnail);
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     public async Task SaveDownloadedPhotoAsync(CarPhoto photo)
@@ -138,10 +183,16 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
 
     public async Task RemoveSyncedPhotoAsync(string photoId)
     {
+        // Deleted photos keep coming back from the cloud as tombstones; only shout if one was still here.
+        var wasHere = await GetThumbnailAsync(photoId) is not null
+            || await db.GetAsync<PhotoOutboxEntry>(Stores.PhotoOutbox, photoId) is not null;
         await db.DeleteAsync(Stores.Photos, photoId);
         await db.DeleteAsync(Stores.Thumbnails, photoId);
         await db.DeleteAsync(Stores.PhotoOutbox, photoId);
-        Changed?.Invoke();
+        if (wasHere)
+        {
+            RaiseChanged();
+        }
     }
 
     public Task<IReadOnlyList<PhotoOutboxEntry>> GetPhotoOutboxAsync() => db.GetAllAsync<PhotoOutboxEntry>(Stores.PhotoOutbox);
@@ -154,7 +205,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
         if (current is not null && current.Queued == entry.Queued && current.Op == entry.Op)
         {
             await db.DeleteAsync(Stores.PhotoOutbox, entry.PhotoId);
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 

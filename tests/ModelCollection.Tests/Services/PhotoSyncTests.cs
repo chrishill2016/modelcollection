@@ -112,6 +112,38 @@ public class PhotoSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Many_photos_from_another_device_refresh_screens_in_chunks()
+    {
+        for (var i = 0; i < 60; i++)
+        {
+            _remote.UploadFromOtherDevice($"p{i}", "car", _clock.GetUtcNow());
+        }
+
+        var changes = 0;
+        _local.Changed += () => changes++;
+
+        var result = await _sync.SyncNowAsync();
+
+        Assert.Equal(60, result.PhotosPulled);
+        Assert.Equal(3, changes); // 25 + 25 + 10
+    }
+
+    [Fact]
+    public async Task Old_photo_deletions_do_not_refresh_screens_again()
+    {
+        await AddLocalPhotoAsync("p1");
+        await _sync.SyncNowAsync();
+        _remote.DeleteFromOtherDevice("p1");
+        await _sync.SyncNowAsync();
+
+        var changes = 0;
+        _local.Changed += () => changes++;
+        await _sync.SyncNowAsync();
+
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
     public async Task Photo_deleted_on_another_device_is_removed_here()
     {
         await AddLocalPhotoAsync("p1");

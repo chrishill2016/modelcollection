@@ -162,4 +162,31 @@ public class LocalStoreTests
 
         Assert.Equal(["p1", "p2"], (await _store.GetPhotosAsync("a")).Select(p => p.Id));
     }
+
+    [Fact]
+    public async Task Deferred_changes_are_raised_once_when_the_outer_scope_ends()
+    {
+        var store = new LocalStore(new InMemoryIndexedDb(), new FakeTimeProvider());
+        var changes = 0;
+        store.Changed += () => changes++;
+
+        using (store.DeferChanges())
+        {
+            using (store.DeferChanges())
+            {
+                await store.SaveCarAsync(TestData.Car(id: "a"));
+                await store.SaveCarAsync(TestData.Car(id: "b"));
+            }
+
+            Assert.Equal(0, changes);
+        }
+
+        Assert.Equal(1, changes);
+
+        using (store.DeferChanges())
+        {
+        }
+
+        Assert.Equal(1, changes);
+    }
 }

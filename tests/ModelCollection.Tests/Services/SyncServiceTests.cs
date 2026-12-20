@@ -38,6 +38,36 @@ public class SyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Pulling_many_cars_refreshes_screens_once()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            _remote.WriteFromOtherDevice(TestData.Car(id: $"remote{i}"));
+        }
+
+        var changes = 0;
+        _local.Changed += () => changes++;
+
+        var result = await _sync.SyncNowAsync();
+
+        Assert.Equal(50, result.Pulled);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public async Task Up_to_date_sync_does_not_refresh_screens()
+    {
+        _remote.WriteFromOtherDevice(TestData.Car(id: "remote"));
+        await _sync.SyncNowAsync();
+
+        var changes = 0;
+        _local.Changed += () => changes++;
+        await _sync.SyncNowAsync();
+
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
     public async Task Pulls_cars_added_on_another_device()
     {
         _remote.WriteFromOtherDevice(TestData.Car("Porsche", "911", id: "remote"));

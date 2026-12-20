@@ -205,10 +205,34 @@ else
     private IEnumerable<string> Distinct(Func<ModelCar, string> selector) =>
         (_cars ?? []).Select(selector).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).Order();
 
+    private bool _reloading;
+    private bool _reloadAgain;
+
+    // Changes that arrive while a reload is running are folded into one more reload, so a burst of
+    // sync changes can't queue up a pile of full reloads.
     private void OnStoreChanged() => InvokeAsync(async () =>
     {
-        await LoadAsync();
-        StateHasChanged();
+        if (_reloading)
+        {
+            _reloadAgain = true;
+            return;
+        }
+
+        _reloading = true;
+        try
+        {
+            do
+            {
+                _reloadAgain = false;
+                await LoadAsync();
+                StateHasChanged();
+            }
+            while (_reloadAgain);
+        }
+        finally
+        {
+            _reloading = false;
+        }
     });
 
     public void Dispose() => Store.Changed -= OnStoreChanged;

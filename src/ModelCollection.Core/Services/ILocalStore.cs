@@ -8,6 +8,12 @@ public interface ILocalStore
     /// <summary>Raised whenever cars, photos or the outbox change.</summary>
     event Action? Changed;
 
+    /// <summary>
+    /// Holds back <see cref="Changed"/> until the returned scope is disposed, then raises it once if
+    /// anything changed. Sync uses this so screens reload once per batch, not once per car or photo.
+    /// </summary>
+    IDisposable DeferChanges();
+
     /// <summary>All cars that have not been deleted.</summary>
     Task<IReadOnlyList<ModelCar>> GetCarsAsync();
 
