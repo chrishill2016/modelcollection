@@ -126,7 +126,7 @@ else if (_shown.Count == 0)
 }
 else if (View.ListView)
 {
-    <MudTable Items="_shown" Hover="true" Dense="true" OnRowClick="@((TableRowClickEventArgs<ModelCar> e) => Nav.NavigateTo($"cars/{e.Item!.Id}"))" T="ModelCar" Style="cursor:pointer">
+    <MudTable Items="_shown.Take(_visible)" Hover="true" Dense="true" OnRowClick="@((TableRowClickEventArgs<ModelCar> e) => Nav.NavigateTo($"cars/{e.Item!.Id}"))" T="ModelCar" Style="cursor:pointer">
         <HeaderContent>
             <MudTh>Car</MudTh>
             <MudTh>Brand</MudTh>
@@ -148,7 +148,7 @@ else if (View.ListView)
 else
 {
     <MudGrid Spacing="3">
-        @foreach (var car in _shown)
+        @foreach (var car in _shown.Take(_visible))
         {
             <MudItem xs="6" sm="4" md="3" lg="2" @key="car.Id">
                 <CarCard Car="car" Thumbnail="@_thumbnails.GetValueOrDefault(car.Id)" />
@@ -157,12 +157,24 @@ else
     </MudGrid>
 }
 
+@if (_visible < _shown.Count)
+{
+    @* A new key per batch, so each batch gets a fresh watcher. *@
+    <LoadMore @key="_visible" OnReached="ShowMore" />
+}
+
 <div class="fab-stack">
     <MudFab Color="Color.Secondary" Size="Size.Medium" StartIcon="@Icons.Material.Filled.PhotoCamera" Href="cars/quick" aria-label="Quick add from a photo" />
     <MudFab Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="cars/new" aria-label="Add a car" />
 </div>
 
 @code {
+    // Drawing every card at once makes opening this page slow with a big collection, so it starts with
+    // about a screenful and adds more as the user scrolls down.
+    internal const int FirstBatch = 12;
+    internal const int NextBatch = 24;
+
+    private int _visible = FirstBatch;
     private List<ModelCar>? _cars;
     private List<ModelCar> _shown = [];
     private Dictionary<string, string> _thumbnails = [];
@@ -196,8 +208,11 @@ else
     private void Update(CollectionQuery query)
     {
         View.Query = query;
+        _visible = FirstBatch;
         ApplyQuery();
     }
+
+    private void ShowMore() => _visible += NextBatch;
 
     private void OnBoxedChanged(string? value) =>
         Update(View.Query with { Boxed = value switch { "boxed" => true, "loose" => false, _ => null } });

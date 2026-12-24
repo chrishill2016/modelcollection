@@ -71,6 +71,17 @@ export async function applyUpdate() {
     registration.waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
+// Calls OnNear once, when the element is on screen or within a couple of screens of it.
+export function watchNear(element, dotnetRef) {
+    const observer = new IntersectionObserver(entries => {
+        if (entries.some(e => e.isIntersecting)) {
+            observer.disconnect();
+            dotnetRef.invokeMethodAsync('OnNear');
+        }
+    }, { rootMargin: '0px 0px 1500px 0px' });
+    observer.observe(element);
+    return { stop: () => observer.disconnect() };
+}
 
 export function goBack() {
     history.back();

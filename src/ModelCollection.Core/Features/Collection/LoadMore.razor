@@ -1,0 +1,67 @@
+@* Sits below a long list and asks for more just before the user scrolls to it. The button is a fallback. *@
+@implements IAsyncDisposable
+@inject BrowserInterop Browser
+@inject ILogger<LoadMore> Logger
+
+<div @ref="_element" class="d-flex justify-center pa-4" data-testid="load-more">
+    <MudButton Variant="Variant.Text" OnClick="OnReached">Show more</MudButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EventCallback OnReached { get; set; }
+
+    private ElementReference _element;
+    private DotNetObjectReference<LoadMore>? _self;
+    private IJSObjectReference? _watcher;
+    private bool _disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _self = DotNetObjectReference.Create(this);
+        try
+        {
+            _watcher = await Browser.InvokeAsync<IJSObjectReference>("watchNear", _element, _self);
+            if (_disposed)
+            {
+                await StopAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Couldn't watch for scrolling; the Show more button still works");
+        }
+    }
+
+    [JSInvokable]
+    public Task OnNear() => _disposed ? Task.CompletedTask : InvokeAsync(OnReached.InvokeAsync);
+
+    private async Task StopAsync()
+    {
+        if (_watcher is { } watcher)
+        {
+            _watcher = null;
+            await watcher.InvokeVoidAsync("stop");
+            await watcher.DisposeAsync();
+        }
+
+        _self?.Dispose();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        try
+        {
+            await StopAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Couldn't stop watching for scrolling");
+        }
+    }
+}
