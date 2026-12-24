@@ -5,7 +5,7 @@ namespace ModelCollection.Mobile.Services;
 
 /// <summary>
 /// Records what happens while the app starts, and any errors, so that if the first screen never appears
-/// the app can show what went wrong instead of an endless loading circle.
+/// the app can show what went wrong instead of an endless loading screen.
 /// </summary>
 public static class StartupDiagnostics
 {

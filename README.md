@@ -33,7 +33,7 @@ and add `localhost` to Firebase Auth → Settings → Authorised domains (it usu
 
 - **Pull requests to `main`:** restore, build and test (`.github/workflows/ci.yml`).
 - **Merges to `main`:** build, test, publish and deploy to GitHub Pages (`.github/workflows/deploy.yml`). The version is `<Version>` major.minor from the csproj plus the run number, and is shown in the app footer.
-- The Pages fix-ups are in `.github/scripts/prepare-pages.sh`: the `<base href>` is set to `/<repo>/`, the service-worker hash is refreshed, `404.html` is created for deep links, and `.nojekyll` is added.
+- The Pages fix-ups are in `.github/scripts/prepare-pages.sh`: the `<base href>` is set to `/<repo>/`, the version is written onto the loading screen, the service-worker hash is refreshed, `404.html` is created for deep links, and `.nojekyll` is added.
 
 ### One-time setup
 

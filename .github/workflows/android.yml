@@ -46,6 +46,9 @@ jobs:
           base=$(grep -oP '(?<=<Version>)[^<]+' src/Directory.Build.props)
           echo "value=${base%.*}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      - name: Show the version on the loading screen
+        run: .github/scripts/stamp-version.sh src/ModelCollection.Mobile/wwwroot/index.html "${{ steps.version.outputs.value }}"
+
       # Same public Firebase values as the web app, plus the Google web client ID for the phone's sign-in.
       - name: Write Firebase config
         env:
