@@ -74,44 +74,74 @@ html[data-theme="dark"] body {
 }
 
 /* Loading screen and error UI (shown before Blazor starts). */
-.loading-progress {
-    position: absolute;
-    display: block;
-    width: 8rem;
-    height: 8rem;
-    inset: 20vh 0 auto 0;
-    margin: 0 auto;
-}
-
-.loading-progress circle {
-    fill: none;
-    stroke: #e0e3e8;
-    stroke-width: 0.6rem;
-    transform-origin: 50% 50%;
-    transform: rotate(-90deg);
-}
-
-html[data-theme="dark"] .loading-progress circle {
-    stroke: #2a2e35;
-}
-
-.loading-progress circle:last-child {
-    stroke: #ef5350;
-    stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-    transition: stroke-dasharray 0.05s ease-in-out;
-}
-
-.loading-progress-text {
-    position: absolute;
-    text-align: center;
-    font-weight: bold;
-    color: inherit;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+.loading-screen {
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     font-family: system-ui, sans-serif;
 }
 
-.loading-progress-text:after {
-    content: var(--blazor-load-percentage-text, "Loading");
+.loading-logo {
+    width: 144px;
+    height: 144px;
+    flex: none;
+}
+
+.loading-bar {
+    width: 200px;
+    height: 6px;
+    flex: none;
+    margin: 32px 0 16px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: #d5d9df;
+}
+
+html[data-theme="dark"] .loading-bar {
+    background: #2a2e35;
+}
+
+/* The web app fills the bar as it downloads. */
+.loading-bar > div {
+    width: var(--blazor-load-percentage, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: #ef5350;
+    transition: width 0.1s ease-out;
+}
+
+/* The phone app has nothing to download, so there's no percentage to show: the bar slides instead.
+   Only transform is animated, which keeps it moving while the app is busy starting. */
+.loading-bar-endless > div {
+    width: 40%;
+    animation: loading-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes loading-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+}
+
+.loading-version {
+    font-size: 14px;
+    color: #5b636d;
+}
+
+html[data-theme="dark"] .loading-version {
+    color: #9aa3ad;
+}
+
+#startup-errors {
+    max-width: 100%;
+    margin: 16px 0 0;
+    font-size: 11px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 #blazor-error-ui {

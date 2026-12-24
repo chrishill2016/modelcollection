@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Prepares a published Blazor wwwroot folder for GitHub Pages.
-# Usage: prepare-pages.sh <wwwroot> <base-path>   e.g. prepare-pages.sh publish/wwwroot /modelcollection/
+# Usage: prepare-pages.sh <wwwroot> <base-path> <version>   e.g. prepare-pages.sh publish/wwwroot /modelcollection/ 1.0.42
 set -euo pipefail
 
 root="$1"
 base="$2"
+version="$3"
 
-# 1. Serve from the repo sub-path.
+# 1. Serve from the repo sub-path, and show the version on the loading screen.
 sed -i "s|<base href=\"/\" />|<base href=\"${base}\" />|" "$root/index.html"
 grep -q "<base href=\"${base}\" />" "$root/index.html" || { echo "Failed to set base href" >&2; exit 1; }
+"$(dirname "$0")/stamp-version.sh" "$root/index.html" "$version"
 
 # 2. index.html changed, so update its hash in the service worker manifest (the service worker
 #    verifies integrity when caching for offline use) and drop the stale pre-compressed copies.

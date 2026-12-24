@@ -60,7 +60,7 @@ jobs:
         run: dotnet publish src/ModelCollection --configuration Release -p:Version=${{ steps.version.outputs.value }} --output publish
 
       - name: Prepare for GitHub Pages
-        run: .github/scripts/prepare-pages.sh publish/wwwroot "$BASE_PATH"
+        run: .github/scripts/prepare-pages.sh publish/wwwroot "$BASE_PATH" "${{ steps.version.outputs.value }}"
 
       - uses: actions/configure-pages@v6
 
