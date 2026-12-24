@@ -24,6 +24,24 @@ public sealed class SqliteIndexedDbTests : IDisposable
     }
 
     [Fact]
+    public async Task Version_changes_only_when_that_store_is_written()
+    {
+        using var db = new SqliteIndexedDb(_path);
+        var store = new LocalStore(db, _clock);
+        var before = await db.GetVersionAsync(Stores.Cars);
+
+        await store.SetMetaAsync("theme", "Dark");
+        Assert.Equal(before, await db.GetVersionAsync(Stores.Cars));
+
+        await store.SaveCarAsync(TestData.Car(id: "a"));
+        var saved = await db.GetVersionAsync(Stores.Cars);
+        Assert.NotEqual(before, saved);
+
+        await db.DeleteAsync(Stores.Cars, "a");
+        Assert.NotEqual(saved, await db.GetVersionAsync(Stores.Cars));
+    }
+
+    [Fact]
     public async Task Data_is_still_there_after_the_app_restarts()
     {
         using (var db = new SqliteIndexedDb(_path))

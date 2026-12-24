@@ -25,6 +25,7 @@ public sealed class SqliteIndexedDb : IIndexedDb, IDisposable
 
     private readonly SqliteConnection _connection;
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly Dictionary<string, long> _versions = KeyPaths.Keys.ToDictionary(store => store, _ => 0L);
 
     public SqliteIndexedDb(string path)
     {
@@ -71,6 +72,7 @@ public sealed class SqliteIndexedDb : IIndexedDb, IDisposable
             "ON CONFLICT(key) DO UPDATE SET car_id = excluded.car_id, json = excluded.json",
             ("$key", key), ("$carId", carId), ("$json", json));
         cmd.ExecuteNonQuery();
+        _versions[store]++;
         return true;
     });
 
@@ -78,6 +80,7 @@ public sealed class SqliteIndexedDb : IIndexedDb, IDisposable
     {
         using var cmd = Command($"DELETE FROM \"{Table(store)}\" WHERE key = $key", ("$key", key));
         cmd.ExecuteNonQuery();
+        _versions[store]++;
         return true;
     });
 
@@ -86,6 +89,8 @@ public sealed class SqliteIndexedDb : IIndexedDb, IDisposable
         using var cmd = Command($"SELECT COUNT(*) FROM \"{Table(store)}\"");
         return Convert.ToInt32(cmd.ExecuteScalar());
     });
+
+    public Task<long> GetVersionAsync(string store) => Locked(() => _versions[Table(store)]);
 
     private static string Table(string store) =>
         KeyPaths.ContainsKey(store) ? store : throw new ArgumentException($"Unknown store {store}", nameof(store));

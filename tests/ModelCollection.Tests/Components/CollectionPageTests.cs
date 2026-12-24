@@ -56,4 +56,30 @@ public class CollectionPageTests : ComponentTestBase
             Assert.Single(cut.FindComponents<CarCard>());
         });
     }
+
+    [Fact]
+    public async Task Big_collections_start_with_a_few_cards_and_add_more_on_demand()
+    {
+        const int total = CollectionPage.FirstBatch + CollectionPage.NextBatch + 1;
+        for (var i = 0; i < total; i++)
+        {
+            await Store.SaveCarAsync(TestData.Car($"Make{i}"));
+        }
+
+        var cut = Render<CollectionPage>();
+
+        cut.WaitForAssertion(() => Assert.Equal(CollectionPage.FirstBatch, cut.FindComponents<CarCard>().Count));
+        Assert.Equal($"{total} cars", cut.Find("[data-testid=car-count]").TextContent.Trim());
+
+        // The phone reporting that the end of the list is near.
+        await cut.InvokeAsync(() => cut.FindComponent<LoadMore>().Instance.OnNear());
+        cut.WaitForAssertion(() => Assert.Equal(CollectionPage.FirstBatch + CollectionPage.NextBatch, cut.FindComponents<CarCard>().Count));
+
+        await cut.InvokeAsync(() => cut.Find("[data-testid=load-more] button").Click());
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(total, cut.FindComponents<CarCard>().Count);
+            Assert.Empty(cut.FindComponents<LoadMore>());
+        });
+    }
 }

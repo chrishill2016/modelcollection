@@ -4,6 +4,12 @@ const DB_VERSION = 2;
 
 let dbPromise;
 
+// How many times each store has been written to since this page opened, by this tab or another one.
+const versions = {};
+const bump = store => { versions[store] = (versions[store] ?? 0) + 1; };
+const otherTabs = new BroadcastChannel(`${DB_NAME}-writes`);
+otherTabs.onmessage = e => bump(e.data);
+
 function open() {
     dbPromise ??= new Promise((resolve, reject) => {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -42,9 +48,17 @@ async function run(storeName, mode, action) {
     });
 }
 
+async function write(storeName, action) {
+    const result = await run(storeName, 'readwrite', action);
+    bump(storeName);
+    otherTabs.postMessage(storeName);
+    return result;
+}
+
 export const get = (store, key) => run(store, 'readonly', s => s.get(key)).then(v => v ?? null);
 export const getAll = store => run(store, 'readonly', s => s.getAll());
 export const getAllByIndex = (store, index, value) => run(store, 'readonly', s => s.index(index).getAll(value));
-export const put = (store, value) => run(store, 'readwrite', s => s.put(value));
-export const remove = (store, key) => run(store, 'readwrite', s => s.delete(key));
+export const put = (store, value) => write(store, s => s.put(value));
+export const remove = (store, key) => write(store, s => s.delete(key));
 export const count = store => run(store, 'readonly', s => s.count());
+export const getVersion = store => versions[store] ?? 0;

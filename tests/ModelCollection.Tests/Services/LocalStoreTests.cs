@@ -3,9 +3,39 @@ namespace ModelCollection.Tests.Services;
 public class LocalStoreTests
 {
     private readonly FakeTimeProvider _clock = new(DateTimeOffset.Parse("2026-05-01T10:00:00Z"));
+    private readonly InMemoryIndexedDb _db = new();
     private readonly LocalStore _store;
 
-    public LocalStoreTests() => _store = new LocalStore(new InMemoryIndexedDb(), _clock);
+    public LocalStoreTests() => _store = new LocalStore(_db, _clock);
+
+    [Fact]
+    public async Task Cars_and_thumbnails_are_only_read_again_after_a_change()
+    {
+        var car = await _store.SaveCarAsync(TestData.Car());
+        await _store.SaveDownloadedThumbnailAsync(new CarPhoto("p1", car.Id, "data:1", _clock.GetUtcNow()));
+        await _store.GetCarsAsync();
+        await _store.GetAllThumbnailsAsync();
+        var reads = _db.FullReads;
+
+        Assert.Single(await _store.GetCarsAsync());
+        Assert.Single(await _store.GetAllThumbnailsAsync());
+        Assert.Equal(reads, _db.FullReads);
+
+        await _store.SaveCarAsync(car with { Colour = "Blue" });
+        await _store.DeletePhotoAsync("p1");
+        Assert.Equal("Blue", Assert.Single(await _store.GetCarsAsync()).Colour);
+        Assert.Empty(await _store.GetAllThumbnailsAsync());
+    }
+
+    [Fact]
+    public async Task Cars_written_by_another_tab_are_picked_up()
+    {
+        await _store.GetCarsAsync();
+
+        await new LocalStore(_db, _clock).SaveCarAsync(TestData.Car());
+
+        Assert.Single(await _store.GetCarsAsync());
+    }
 
     [Fact]
     public async Task SaveCar_stamps_last_modified_and_queues_for_sync()

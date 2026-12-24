@@ -27,6 +27,9 @@ public sealed class JsIndexedDb(IJSRuntime js) : IIndexedDb, IAsyncDisposable
     public async Task<int> CountAsync(string store) =>
         await (await Module()).InvokeAsync<int>("count", store);
 
+    public async Task<long> GetVersionAsync(string store) =>
+        await (await Module()).InvokeAsync<long>("getVersion", store);
+
     public async ValueTask DisposeAsync()
     {
         if (_module.IsValueCreated)

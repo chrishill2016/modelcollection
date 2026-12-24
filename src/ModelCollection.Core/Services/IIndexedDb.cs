@@ -9,6 +9,12 @@ public interface IIndexedDb
     Task PutAsync<T>(string store, T value);
     Task DeleteAsync(string store, string key);
     Task<int> CountAsync(string store);
+
+    /// <summary>
+    /// A number that goes up whenever <paramref name="store"/> is written to (including, on the web, by another
+    /// tab), so callers can tell whether something they read earlier is still current. Not kept between runs.
+    /// </summary>
+    Task<long> GetVersionAsync(string store);
 }
 
 public static class Stores

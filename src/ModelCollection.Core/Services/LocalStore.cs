@@ -8,6 +8,11 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
 
     internal const string ExistingPhotosQueuedKey = "existingPhotosQueued";
 
+    // The collection screen needs every car and thumbnail each time it opens. Reading them all takes
+    // seconds on a phone with a big collection, so they're kept in memory until the database changes.
+    private readonly CachedStore<ModelCar> _cars = new(db, Stores.Cars);
+    private readonly CachedStore<CarPhoto> _thumbnails = new(db, Stores.Thumbnails);
+
     private int _deferDepth;
     private bool _changedWhileDeferred;
 
@@ -41,6 +46,25 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
         Changed?.Invoke();
     }
 
+    private sealed class CachedStore<T>(IIndexedDb db, string store)
+    {
+        private (long Version, IReadOnlyList<T> Items)? _cached;
+
+        public async Task<IReadOnlyList<T>> GetAllAsync()
+        {
+            // Taken before reading, so a write that lands during the read makes the copy out of date.
+            var version = await db.GetVersionAsync(store);
+            if (_cached is { } cached && cached.Version == version)
+            {
+                return cached.Items;
+            }
+
+            var items = await db.GetAllAsync<T>(store);
+            _cached = (version, items);
+            return items;
+        }
+    }
+
     private sealed class ChangeDeferral(LocalStore owner) : IDisposable
     {
         private bool _disposed;
@@ -56,7 +80,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
     }
 
     public async Task<IReadOnlyList<ModelCar>> GetCarsAsync() =>
-        (await db.GetAllAsync<ModelCar>(Stores.Cars)).Where(c => !c.IsDeleted).ToList();
+        (await _cars.GetAllAsync()).Where(c => !c.IsDeleted).ToList();
 
     public Task<ModelCar?> GetCarAsync(string id) => db.GetAsync<ModelCar>(Stores.Cars, id);
 
@@ -145,7 +169,7 @@ public sealed class LocalStore(IIndexedDb db, TimeProvider clock) : ILocalStore
 
     public Task<IReadOnlyList<CarPhoto>> GetAllPhotosAsync() => db.GetAllAsync<CarPhoto>(Stores.Photos);
 
-    public Task<IReadOnlyList<CarPhoto>> GetAllThumbnailsAsync() => db.GetAllAsync<CarPhoto>(Stores.Thumbnails);
+    public Task<IReadOnlyList<CarPhoto>> GetAllThumbnailsAsync() => _thumbnails.GetAllAsync();
 
     public async Task AddPhotoAsync(CarPhoto photo, CarPhoto thumbnail)
     {
